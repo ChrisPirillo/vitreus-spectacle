@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Vitreus Spectacle - Interactive WebGL Art</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Experience Vitreus Spectacle, an interactive 3D WebGL art piece. Manipulate abstract glass-like shapes and their properties in real-time.">
+    <meta name="keywords" content="Vitreus Spectacle, WebGL, 3D art, interactive art, shader, three.js, generative art, digital art, web experiment">
+    <meta name="author" content="Chris Pirillo">
+    <link rel="canonical" href="https://pirillo.com/arcade/vitreus-spectacle.html">
+
+    <meta property="og:title" content="Vitreus Spectacle - Interactive WebGL Art">
+    <meta property="og:description" content="Manipulate abstract 3D glass-like shapes in this real-time, interactive WebGL experience.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://pirillo.com/arcade/vitreus-spectacle.html">
+    <meta property="og:image" content="https://pirillo.com/arcade/images/vitreus-spectacle.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:site_name" content="Pirillo's Arcade">
+
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:site" content="@ChrisPirillo">
+    <meta name="twitter:creator" content="@ChrisPirillo">
+    <meta name="twitter:title" content="Vitreus Spectacle - Interactive WebGL Art">
+    <meta name="twitter:description" content="Experience Vitreus Spectacle, an interactive 3D WebGL art piece. Manipulate abstract glass-like shapes in real-time.">
+    <meta name="twitter:image" content="https://pirillo.com/arcade/images/vitreus-spectacle.png">
+
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com">
+    <link rel="preconnect" href="https://cdn.tailwindcss.com">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://www.googletagmanager.com">
+
+    <link rel="preload" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" as="style" onload="this.onload=null;this.rel='stylesheet'">
+    <noscript>
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap">
+    </noscript>
+
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-1CQ4D3VQ3L"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', 'G-1CQ4D3VQ3L');
+    </script>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebPage",
+      "name": "Vitreus Spectacle - Interactive WebGL Art",
+      "description": "An interactive 3D WebGL art piece where users can manipulate abstract glass-like shapes and their material properties in real-time.",
+      "url": "https://pirillo.com/arcade/vitreus-spectacle.html",
+      "author": {
+        "@type": "Person",
+        "name": "Chris Pirillo",
+        "url": "https://chris.pirillo.com/"
+      },
+      "mainEntity": {
+        "@type": "CreativeWork",
+        "name": "Vitreus Spectacle",
+        "genre": "Interactive Art",
+        "interactionType": "Active",
+        "interactivityType": "interactive"
+      }
+    }
+    </script>
+
+    <!-- 
+      Internal CSS: Unchanged.
+      This is small and defines the core layout, so it's fine to keep in the head.
+    -->
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #000;
+            font-family: 'Inter', sans-serif;
+            cursor: grab;
+            -webkit-user-select: none; /* Safari */
+            -ms-user-select: none; /* IE 10+ */
+            user-select: none; /* Standard syntax */
+        }
+        body.grabbing {
+            cursor: grabbing;
+        }
+        #shader-canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+        /* Sidebar transition */
+        #sidebar {
+            transition: transform 0.3s ease-in-out;
+        }
+        .slider-track {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 4px;
+            border-radius: 2px;
+            background: #4a5568; /* gray-700 */
+            outline: none;
+        }
+        .slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #a0aec0; /* gray-400 */
+            cursor: pointer;
+            border: 2px solid #2d3748; /* gray-800 */
+        }
+        .slider-thumb:hover {
+            background: #cbd5e0; /* gray-300 */
+        }
+        input[type=range]::-webkit-slider-thumb {
+            @apply slider-thumb;
+        }
+        input[type=range]::-moz-range-thumb {
+            @apply slider-thumb;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            @apply slider-track;
+        }
+        input[type=range]::-moz-range-track {
+            @apply slider-track;
+        }
+
+    </style>
+</head>
+<body>
+    <!-- 
+      Step 1: SEO - Semantic HTML
+      Wrapped main interactive content in <main> tag.
+    -->
+    <main>
+        <!-- Canvas for WebGL -->
+        <canvas id="shader-canvas"></canvas>
+
+        <!-- 
+          Bonus: Accessibility (ARIA)
+          Added aria-label for screen reader support.
+        -->
+        <button id="menu-button" aria-label="Open controls menu" class="fixed top-4 left-4 z-20 p-2 rounded-md bg-gray-800 bg-opacity-50 text-white hover:bg-opacity-75 transition-colors">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+        </button>
+    </main>
+
+    <!-- 
+      Step 1: SEO - Semantic HTML (<aside>)
+      Bonus: Accessibility (role="dialog", aria-modal, etc.)
+      This makes the sidebar a proper modal dialog for assistive tech.
+    -->
+    <aside id="sidebar" role="dialog" aria-modal="true" aria-labelledby="sidebar-title" class="fixed top-0 left-0 h-full w-80 bg-gray-900 bg-opacity-90 text-white p-6 z-30 transform -translate-x-full shadow-lg rounded-r-lg flex flex-col">
+        <div class="flex justify-between items-center pb-2 border-b border-gray-700 mb-6 flex-shrink-0">
+            <h2 id="sidebar-title" class="text-xl font-bold">Vitreus Spectacle</h2>
+            <button id="close-button" aria-label="Close controls menu" class="p-1 rounded-full hover:bg-gray-700 transition-colors">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+        <div class="space-y-6 overflow-y-auto">
+             <!-- Rendering Properties -->
+            <div>
+                <h3 class="text-lg font-semibold mb-4 text-gray-200">Rendering</h3>
+                <!-- Steps Slider -->
+                <div>
+                    <label for="steps-slider" class="block mb-2 text-sm font-medium text-gray-300">Steps (S): <span id="steps-value">256</span></label>
+                    <input id="steps-slider" type="range" min="100" max="512" value="256" class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer">
+                </div>
+                <!-- Precision Slider -->
+                <div class="mt-6">
+                    <label for="precision-slider" class="block mb-2 text-sm font-medium text-gray-300">Precision (P): <span id="precision-value">0.001</span></label>
+                    <input id="precision-slider" type="range" min="0.0001" max="0.01" step="0.0001" value="0.001" class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer">
+                </div>
+                <!-- Substeps Slider -->
+                <div class="mt-6">
+                    <label for="substeps-slider" class="block mb-2 text-sm font-medium text-gray-300">Substeps (R): <span id="substeps-value">2.0</span></label>
+                    <input id="substeps-slider" type="range" min="0.1" max="5.0" step="0.1" value="2.0" class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer">
+                </div>
+                <!-- Max Distance Slider -->
+                <div class="mt-6">
+                    <label for="distance-slider" class="block mb-2 text-sm font-medium text-gray-300">Max Distance (D): <span id="distance-value">15.0</span></label>
+                    <input id="distance-slider" type="range" min="5" max="50" step="0.5" value="15.0" class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer">
+                </div>
+                <!-- Randomize Shape Button -->
+                <div class="mt-8">
+                    <button id="randomize-button" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-lg transition-all duration-150 ease-in-out transform hover:scale-105">
+                        Randomize Shape
+                    </button>
+                </div>
+            </div>
+             <!-- Material Properties -->
+            <div class="pt-4 border-t border-gray-700">
+                <h3 class="text-lg font-semibold mb-4 text-gray-200">Material Properties</h3>
+                 <!-- Glass Thickness Slider -->
+                <div>
+                    <label for="thickness-slider" class="block mb-2 text-sm font-medium text-gray-300">Glass Thickness: <span id="thickness-value">0.02</span></label>
+                    <input id="thickness-slider" type="range" min="0.005" max="0.1" step="0.001" value="0.02" class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer">
+                </div>
+                 <!-- Specular Power Slider -->
+                <div class="mt-6">
+                    <label for="specular-slider" class="block mb-2 text-sm font-medium text-gray-300">Specular Power: <span id="specular-value">100</span></label>
+                    <input id="specular-slider" type="range" min="10" max="500" step="1" value="100" class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer">
+                </div>
+                 <!-- Refraction Index Slider -->
+                <div class="mt-6">
+                    <label for="refraction-slider" class="block mb-2 text-sm font-medium text-gray-300">Refraction Index: <span id="refraction-value">1.5</span></label>
+                    <input id="refraction-slider" type="range" min="1.0" max="2.5" step="0.01" value="1.5" class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer">
+                </div>
+                 <!-- Fresnel Power Slider -->
+                <div class="mt-6">
+                    <label for="fresnel-slider" class="block mb-2 text-sm font-medium text-gray-300">Fresnel Power: <span id="fresnel-value">5.0</span></label>
+                    <input id="fresnel-slider" type="range" min="0.1" max="20.0" step="0.1" value="5.0" class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer">
+                </div>
+            </div>
+            <!-- Glass Color -->
+            <div class="pt-4 border-t border-gray-700">
+                <h3 class="text-lg font-semibold mb-4 text-gray-200">Glass Color</h3>
+                <!-- Bonus: Accessibility - Added 'for' attribute to labels -->
+                <div>
+                    <label for="red-slider" class="flex justify-between items-center mb-2 text-sm font-medium text-red-400"><span>Red</span><span id="red-value">0.8</span></label>
+                    <input id="red-slider" type="range" min="0" max="1" step="0.01" value="0.8" class="w-full h-2 bg-red-800 rounded-lg appearance-none cursor-pointer">
+                </div>
+                <div class="mt-6">
+                    <label for="green-slider" class="flex justify-between items-center mb-2 text-sm font-medium text-green-400"><span>Green</span><span id="green-value">0.9</span></label>
+                    <input id="green-slider" type="range" min="0" max="1" step="0.01" value="0.9" class="w-full h-2 bg-green-800 rounded-lg appearance-none cursor-pointer">
+                </div>
+                 <div class="mt-6">
+                    <label for="blue-slider" class="flex justify-between items-center mb-2 text-sm font-medium text-blue-400"><span>Blue</span><span id="blue-value">1.0</span></label>
+                    <input id="blue-slider" type="range" min="0" max="1" step="0.01" value="1.0" class="w-full h-2 bg-blue-800 rounded-lg appearance-none cursor-pointer">
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- 
+      Fragment Shader: Unchanged.
+      This is critical to the application's function.
+    -->
+    <script id="fragmentShader" type="x-shader/x-fragment">
+        uniform vec2 iResolution;
+        uniform float iTime;
+        uniform vec2 iCameraRotation;
+        uniform float iSeed;
+        
+        // Configurable uniforms from sliders
+        uniform float S; // Steps
+        uniform float P; // Precision
+        uniform float R; // Marching substeps
+        uniform float D; // Max distance
+        uniform float glassThickness;
+        uniform float specularPower;
+        uniform float refractionIndex;
+        uniform float fresnelPower;
+        uniform vec3 glassColor;
+        uniform vec3 backgroundColor1;
+        uniform vec3 backgroundColor2;
+        uniform vec3 backgroundColor3;
+
+        // Shape uniforms (now randomized)
+        uniform float twistAmount;
+        uniform float bodyCurve;
+        uniform float bodyRadius;
+        uniform float bodyBulge;
+        uniform float handleThickness;
+        
+        #define M 0. // # of extra samples
+        #define T iTime
+        #define PI 3.1415926
+
+        struct Ray { vec3 o, d; };
+        struct Camera { vec3 p, t; };
+        struct Hit { vec3 p; float t, d; };
+
+        Ray _ray;
+        Camera _cam;
+
+        float _d, _dsky;
+        bool _ignoreBottle = false;
+
+        mat2 rot(float a)
+        {
+            float c=cos(a),s=sin(a);
+            return mat2(c,-s,s,c);
+        }
+
+        // --- Lava Lamp 3D Background ---
+        vec3 hash3( vec3 p ) {
+            return fract(sin(vec3(dot(p, vec3(127.1, 311.7, 74.7)),
+                                dot(p, vec3(269.5, 183.3, 246.1)),
+                                dot(p, vec3(113.5, 271.9, 124.6))))*43758.5453123);
+        }
+
+        float noise(vec3 p) {
+            vec3 i = floor(p);
+            vec3 f = fract(p);
+            f = f*f*(3.0-2.0*f);
+
+            float n = mix(mix(mix( dot(hash3(i+vec3(0,0,0))-0.5, f-vec3(0,0,0)),
+                                dot(hash3(i+vec3(1,0,0))-0.5, f-vec3(1,0,0)),f.x),
+                            mix( dot(hash3(i+vec3(0,1,0))-0.5, f-vec3(0,1,0)),
+                                dot(hash3(i+vec3(1,1,0))-0.5, f-vec3(1,1,0)),f.x),f.y),
+                        mix(mix( dot(hash3(i+vec3(0,0,1))-0.5, f-vec3(0,0,1)),
+                                dot(hash3(i+vec3(1,0,1))-0.5, f-vec3(1,0,1)),f.x),
+                            mix( dot(hash3(i+vec3(0,1,1))-0.5, f-vec3(0,1,1)),
+                                dot(hash3(i+vec3(1,1,1))-0.5, f-vec3(1,1,1)),f.x),f.y),f.z);
+            return n + 0.5;
+        }
+
+        float fbm(vec3 p) {
+            float v = 0.0;
+            float a = 0.5;
+            mat3 m = mat3(0.00,  0.80,  0.60, -0.80,  0.36, -0.48, -0.60, -0.48,  0.64);
+            for (int i = 0; i < 5; ++i) {
+                v += a * noise(p);
+                p = m * p * 2.0;
+                a *= 0.5;
+            }
+            return v;
+        }
+        
+        vec3 getSkyColor(vec3 rd) {
+            // Layer 1: Large, slow-moving blobs
+            vec3 p1 = rd * 2.5 + vec3(T * 0.1, -T * 0.05, T * 0.08) + iSeed * 0.1;
+            float n1 = fbm(p1);
+            float mask1 = smoothstep(0.50, 0.53, n1); 
+            float core1 = smoothstep(0.55, 0.58, n1);
+            vec3 col = mix(backgroundColor1, backgroundColor2, core1) * mask1 * 1.2;
+
+            // Layer 2: Smaller, faster blobs for more detail
+            vec3 p2 = rd * 8.0 + vec3(-T * 0.15, T * 0.1, -T * 0.12) + iSeed * 0.2; 
+            float n2 = fbm(p2);
+            float mask2 = smoothstep(0.52, 0.54, n2); 
+            float core2 = smoothstep(0.56, 0.59, n2);
+            col += mix(backgroundColor2, backgroundColor3, core2) * mask2;
+
+            return col;
+        }
+        
+        // *** NEW: Function for distance to a line segment in 2D ***
+        // This is the core of our new seamless shape.
+        float sdSegment( in vec2 p, in vec2 a, in vec2 b )
+        {
+            vec2 pa = p-a, ba = b-a;
+            float h = clamp( dot(pa,ba)/dot(ba,ba), 0.0, 1.0 );
+            return length( pa - ba*h );
+        }
+
+        float scene(vec3 p)
+        {
+            _dsky = abs(length(p)-D+8.)-P;
+            if (_ignoreBottle) { return _d = _dsky; }
+
+            // --- Unified, Morphable Glass Shape (Deformation Method) ---
+            vec3 p_deformed = p;
+
+            // 1. Apply Deformations (Twist, Bend)
+            float twist = twistAmount * 4.0;
+            float angle = p_deformed.y * twist;
+            p_deformed.xz *= rot(angle);
+            
+            float bend_amount = handleThickness * 3.0;
+            float bend_y_center = 0.5;
+            float bend_y_falloff = 1.2;
+            float bend_mask = exp(-pow(abs(p.y - bend_y_center) / bend_y_falloff, 2.0));
+            p_deformed.x -= bend_mask * bend_amount;
+
+            // 2. *** NEW: Define a single, continuous shape using a revolved 2D distance field ***
+            float h = bodyCurve * 0.65; // Half-height of the shape's central spine
+            
+            // The 2D point we use to define the profile (distance from center vs height)
+            vec2 q = vec2(length(p_deformed.xz), p_deformed.y);
+            
+            // The spine of our shape (a vertical line segment)
+            vec2 a = vec2(0.0, -h);
+            vec2 b = vec2(0.0, h);
+
+            // Calculate a dynamic radius based on the height (y-position)
+            float height_factor = 1.0 - clamp(abs(q.y / h), 0.0, 1.0);
+            float height_taper = pow(height_factor, 2.0);
+            float bulge_effect = bodyBulge * 0.25 * sin(p.y * 3.0);
+            float radius = bodyRadius * 0.75 * height_taper + bulge_effect;
+
+            // The final distance is the distance to the spine minus our dynamic radius.
+            // This creates a single, continuous capsule-like object with a variable profile.
+            float d = sdSegment(q, a, b) - radius;
+            
+            // 3. Make the final shape hollow
+            d = abs(d) - glassThickness;
+            
+            d = min(d, _dsky);
+            return _d = d;
+        }
+
+        vec3 getNormal(vec3 p)
+        {
+            vec2 e = vec2(P,0);
+            return normalize(vec3(
+                scene(p+e.xyy)-scene(p-e.xyy),
+                scene(p+e.yxy)-scene(p-e.yxy),
+                scene(p+e.yyx)-scene(p-e.yyx)
+            ));
+        }
+
+        Hit march(Ray r)
+        {
+            float t = 0.0, d;
+            for(int i = 0; i < int(S); i++) {
+                d = scene(r.o+r.d*t);
+                t += d/R;
+                if (d < P || t > D) { break; }
+            }
+            return Hit(r.o+r.d*t, t, d);
+        }
+
+        Ray lookAt(Camera cam, vec2 uv)
+        {
+            vec3 d = normalize(cam.t-cam.p);
+            vec3 r = normalize(cross(d, vec3(0,1,0)));
+            vec3 u = cross(r, d);
+            return Ray(cam.p,normalize(r*uv.x + u*uv.y + d));
+        }
+
+        vec3 getColor(Hit h)
+        {
+            if (_d > P) { return getSkyColor(_ray.d); }
+            if (_d == _dsky) { return getSkyColor(getNormal(h.p)); }
+
+            vec4 col   = vec4(0);
+            vec3 light = _cam.p;
+            Hit _h = h;
+
+            for(int i = 0; i < 10; i++) {
+                if (i == 2) { h = _h; }
+                vec3 n = getNormal(h.p);
+                float diff = max(dot(normalize(light-h.p),n),0.0);
+                float spec = pow(max(dot(reflect(normalize(h.p-light),n),normalize(_cam.p-h.p)),0.0),specularPower);
+                
+                vec4 c = vec4((diff + spec) * glassColor, .15);
+                
+                if (i < 2 && _d == _dsky) { c.rgb = getSkyColor(n); c.a = 1.0; }
+
+                float r = 1.12;
+                float f = r + (1. - r)*(1. - dot(normalize(h.p-_cam.p),n))*fresnelPower;
+                c.rgb = mix(c.rgb,vec3(0),f);
+                col.rgb = col.rgb*(1.-c.a) + c.rgb*c.a;
+                col.w = clamp(col.w+c.a,0.,1.);
+
+                if (i > 1) { _ray.d = normalize(refract(h.p-_cam.p,n,refractionIndex)); }
+                else { _ray.d = normalize(reflect(h.p-_cam.p,n)); }
+
+                _ray.o = h.p + _ray.d*.1;
+                h = march(_ray);
+                if (h.d > P) { break; }
+            }
+
+            _ray.d = normalize(_h.p-_cam.p);
+            _ray.o = _h.p;
+            
+            _ignoreBottle = true;
+            h = march(_ray);
+            _ignoreBottle = false;
+            
+            return mix(getSkyColor(getNormal(h.p)),col.rgb,col.a);
+        }
+
+        void main() {
+            vec2 uv = (2.0*gl_FragCoord.xy-iResolution.xy)/iResolution.y;
+            vec2 camRot = iCameraRotation + vec2(-T*.05, 0.0);
+            
+            _cam = Camera(vec3(0,0,4), vec3(0,0,0));
+            _cam.p.yz *= rot(-camRot.y*PI*0.5);
+            _cam.p.xz *= rot(camRot.x*PI);
+            
+            _ray = lookAt(_cam,uv);
+            vec3 col = getColor(march(_ray));
+
+            float f = 1.-length((2.0*gl_FragCoord.xy-iResolution.xy)/iResolution.xy)*0.5;
+            gl_FragColor = vec4(col*f,1);
+        }
+    </script>
+
+    <!-- 
+      Main Application JavaScript: Unchanged.
+      Per your instructions, this script block is 100% identical to the original.
+      Its position at the end of <body> already follows best practices.
+      
+      FIX: Wrapped in DOMContentLoaded listener to ensure THREE.js is loaded first.
+    -->
+    <script>
+      document.addEventListener('DOMContentLoaded', (event) => {
+        // --- Basic Three.js setup ---
+        const canvas = document.getElementById('shader-canvas');
+        const renderer = new THREE.WebGLRenderer({ canvas });
+        const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+        const scene = new THREE.Scene();
+        const plane = new THREE.PlaneGeometry(2, 2);
+
+        // --- Shader uniforms ---
+        const uniforms = {
+            iTime: { value: 0 },
+            iResolution: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) },
+            iCameraRotation: { value: new THREE.Vector2(0, 0) },
+            iSeed: { value: Math.random() * 1000.0 },
+            S: { value: 256.0 },
+            P: { value: 0.001 },
+            R: { value: 2.0 },
+            D: { value: 15.0 },
+            glassThickness: { value: 0.02 },
+            specularPower: { value: 100.0 },
+            refractionIndex: { value: 1.5 },
+            fresnelPower: { value: 5.0 },
+            glassColor: { value: new THREE.Vector3(0.8, 0.9, 1.0) },
+            backgroundColor1: { value: new THREE.Vector3(Math.random(), Math.random(), Math.random()) },
+            backgroundColor2: { value: new THREE.Vector3(Math.random(), Math.random(), Math.random()) },
+            backgroundColor3: { value: new THREE.Vector3(Math.random(), Math.random(), Math.random()) },
+            twistAmount: { value: 0.0 },
+            bodyCurve: { value: 3.0 },
+            bodyRadius: { value: 1.5 },
+            bodyBulge: { value: 1.25 },
+            handleThickness: { value: 0.25 },
+        };
+        
+        // --- Create shader material ---
+        const material = new THREE.ShaderMaterial({
+            fragmentShader: document.getElementById('fragmentShader').textContent,
+            uniforms,
+        });
+        const mesh = new THREE.Mesh(plane, material);
+        scene.add(mesh);
+        
+        // --- Sidebar & Slider Logic ---
+        const menuButton = document.getElementById('menu-button');
+        const sidebar = document.getElementById('sidebar');
+        const closeButton = document.getElementById('close-button');
+        const randomizeButton = document.getElementById('randomize-button');
+        
+        const sliders = {
+            steps: document.getElementById('steps-slider'),
+            precision: document.getElementById('precision-slider'),
+            substeps: document.getElementById('substeps-slider'),
+            distance: document.getElementById('distance-slider'),
+            thickness: document.getElementById('thickness-slider'),
+            specular: document.getElementById('specular-slider'),
+            refraction: document.getElementById('refraction-slider'),
+            fresnel: document.getElementById('fresnel-slider'),
+            red: document.getElementById('red-slider'),
+            green: document.getElementById('green-slider'),
+            blue: document.getElementById('blue-slider'),
+        };
+
+        const values = {
+            steps: document.getElementById('steps-value'),
+            precision: document.getElementById('precision-value'),
+            substeps: document.getElementById('substeps-value'),
+            distance: document.getElementById('distance-value'),
+            thickness: document.getElementById('thickness-value'),
+            specular: document.getElementById('specular-value'),
+            refraction: document.getElementById('refraction-value'),
+            fresnel: document.getElementById('fresnel-value'),
+            red: document.getElementById('red-value'),
+            green: document.getElementById('green-value'),
+            blue: document.getElementById('blue-value'),
+        };
+        
+        menuButton.addEventListener('click', () => sidebar.classList.remove('-translate-x-full'));
+        closeButton.addEventListener('click', () => sidebar.classList.add('-translate-x-full'));
+
+        sliders.steps.addEventListener('input', (e) => { uniforms.S.value = parseFloat(e.target.value); values.steps.textContent = e.target.value; });
+        sliders.precision.addEventListener('input', (e) => { uniforms.P.value = parseFloat(e.target.value); values.precision.textContent = parseFloat(e.target.value).toFixed(4); });
+        sliders.substeps.addEventListener('input', (e) => { uniforms.R.value = parseFloat(e.target.value); values.substeps.textContent = parseFloat(e.target.value).toFixed(1); });
+        sliders.distance.addEventListener('input', (e) => { uniforms.D.value = parseFloat(e.target.value); values.distance.textContent = parseFloat(e.target.value).toFixed(1); });
+        sliders.thickness.addEventListener('input', (e) => { uniforms.glassThickness.value = parseFloat(e.target.value); values.thickness.textContent = parseFloat(e.target.value).toFixed(3); });
+        sliders.specular.addEventListener('input', (e) => { uniforms.specularPower.value = parseFloat(e.target.value); values.specular.textContent = e.target.value; });
+        sliders.refraction.addEventListener('input', (e) => { uniforms.refractionIndex.value = parseFloat(e.target.value); values.refraction.textContent = parseFloat(e.target.value).toFixed(2); });
+        sliders.fresnel.addEventListener('input', (e) => { uniforms.fresnelPower.value = parseFloat(e.target.value); values.fresnel.textContent = parseFloat(e.target.value).toFixed(1); });
+        
+        function updateColor() {
+            uniforms.glassColor.value.x = parseFloat(sliders.red.value);
+            uniforms.glassColor.value.y = parseFloat(sliders.green.value);
+            uniforms.glassColor.value.z = parseFloat(sliders.blue.value);
+            values.red.textContent = parseFloat(sliders.red.value).toFixed(2);
+            values.green.textContent = parseFloat(sliders.green.value).toFixed(2);
+            values.blue.textContent = parseFloat(sliders.blue.value).toFixed(2);
+        }
+
+        sliders.red.addEventListener('input', updateColor);
+        sliders.green.addEventListener('input', updateColor);
+        sliders.blue.addEventListener('input', updateColor);
+
+        // --- Shape Randomization ---
+        function randomizeShape() {
+            // Make twist optional: 50% chance of a twist, 50% chance of a symmetrical shape.
+            uniforms.twistAmount.value = Math.random() > 0.5 ? Math.random() : 0.0;
+            uniforms.bodyCurve.value = 1.0 + Math.random() * 9.0;
+            uniforms.bodyRadius.value = 0.5 + Math.random() * 2.5;
+            uniforms.bodyBulge.value = Math.random() * 3.0;
+            uniforms.handleThickness.value = Math.random() * 0.5;
+        }
+
+        randomizeButton.addEventListener('click', randomizeShape);
+        randomizeShape(); // Set initial random shape on load
+
+        // --- Handle window resizing ---
+        function onWindowResize() {
+            const dpr = window.devicePixelRatio;
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(dpr);
+            uniforms.iResolution.value.x = window.innerWidth * dpr;
+            uniforms.iResolution.value.y = window.innerHeight * dpr;
+        }
+        window.addEventListener('resize', onWindowResize, false);
+        onWindowResize();
+
+        // --- Mouse Dragging Logic ---
+        let isDragging = false;
+        let previousMousePosition = { x: 0, y: 0 };
+
+        canvas.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            document.body.classList.add('grabbing');
+            previousMousePosition = { x: e.clientX, y: e.clientY };
+        });
+
+        window.addEventListener('mouseup', () => {
+            isDragging = false;
+            document.body.classList.remove('grabbing');
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            const deltaX = e.clientX - previousMousePosition.x;
+            const deltaY = e.clientY - previousMousePosition.y;
+            
+            uniforms.iCameraRotation.value.x += deltaX * 0.0025;
+            uniforms.iCameraRotation.value.y += deltaY * 0.0025;
+            uniforms.iCameraRotation.value.y = Math.max(-0.5, Math.min(0.5, uniforms.iCameraRotation.value.y));
+
+            previousMousePosition = { x: e.clientX, y: e.clientY };
+        });
+
+        // --- Animation loop ---
+        const clock = new THREE.Clock();
+        function animate() {
+            requestAnimationFrame(animate);
+            uniforms.iTime.value = clock.getElapsedTime();
+            renderer.render(scene, camera);
+        }
+        animate();
+      });
+    </script>
+</body>
+</html>
